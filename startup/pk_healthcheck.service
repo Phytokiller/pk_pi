@@ -1,0 +1,8 @@
+[Unit]
+Description=Phytokiller : controle de la version apres mise a jour
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/phytokiller/pk_healthcheck.sh
+User=pi
+TimeoutStartSec=2400
