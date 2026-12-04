@@ -54,6 +54,7 @@ export default {
       form: null,
       websocketStatus: false,
       sensors: null,
+      statusTimer: null,
       errors: {
         T1: false,
         T2: false,
@@ -84,13 +85,16 @@ export default {
       console.log("Socket connected from Sensors component");
       this.websocketStatus = true;
       this.listen();
-      // L'Ardbox ne signale que les changements : on lui demande où elle en est.
-      // Jamais pendant un bain, qu'un capot signalé ouvert arrêterait.
-      if (!this.$store.state.running) this.$socket.emit('getStatus', { getStatus: true });
+      // La demande peut se perdre (ardbox pas encore reliée) : on insiste tant
+      // que le capot est inconnu, sinon sa première fermeture serait ignorée.
+      this.askStatus();
+      clearInterval(this.statusTimer);
+      this.statusTimer = setInterval(this.askStatus, 10000);
     },
     disconnect: function() {
       console.log("Socket disconnected from Sensors component");
       this.websocketStatus = false;
+      clearInterval(this.statusTimer);
       this.stopListening();
       this.$store.commit('door', null);
       this.$store.commit('boiler', null);
@@ -103,7 +107,19 @@ export default {
     }
   },
 
+  beforeDestroy() {
+    clearInterval(this.statusTimer);
+  },
+
   methods: {
+
+    // L'Ardbox ne signale que les changements : on lui demande où elle en est.
+    // Jamais pendant un bain, qu'un capot signalé ouvert arrêterait.
+    askStatus() {
+      if (this.door === null && !this.$store.state.running) {
+        this.$socket.emit('getStatus', { getStatus: true });
+      }
+    },
 
     checkAlarms() {
 
