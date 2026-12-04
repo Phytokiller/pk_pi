@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Suivi à distance : transmet l'état de la station au manager.
 
-Purement passif : écoute le serveur socket.io local sans jamais rien émettre,
-lit la base en lecture seule et envoie l'état en HTTPS. Sans internet ou en cas
+Écoute le serveur socket.io local, lit la base en lecture seule et envoie l'état
+en HTTPS. Il n'émet rien de lui-même, sauf pour lire les réglages de la chaudière
+quand aucun bain ne tourne et pour exécuter les commandes du manager (voir
+pk_commands.py). Sans internet ou en cas
 de panne de ce service, la station fonctionne normalement.
 Aucun réglage manuel : la station génère son identité au premier lancement.
 """
@@ -19,6 +21,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+import pk_commands
+
 APP_DIR = os.environ.get("PK_APP_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_DIR = os.environ.get("PK_AGENT_DIR", "/home/pi/.phytokiller")
 PUBLIC_DIR = os.environ.get("PK_PUBLIC_DIR") or os.path.join(APP_DIR, "www", "public")
@@ -28,6 +32,7 @@ FAST = 3       # secondes entre deux envois pendant un bain ou après un changem
 SLOW = 15      # au repos
 MAX_BACKOFF = 60
 REFUSED_BACKOFF = 600
+SETTINGS_RETRY = 300  # secondes entre deux demandes de réglages sans réponse
 
 
 def log(message):
@@ -159,6 +164,47 @@ class Station:
         self.boiler = None
         self.processing = None
         self.processing_at = None
+        self.settings = None
+        self.settings_received = threading.Event()
+        self.connected = False
+        self.connected_at = clock()
+
+    def on_connect(self):
+        with self.lock:
+            self.connected, self.connected_at = True, self.clock()
+
+    def on_disconnect(self):
+        with self.lock:
+            if self.connected:
+                self.connected, self.connected_at = False, self.clock()
+
+    def link(self):
+        """(connecté au serveur local, depuis combien de secondes)."""
+        with self.lock:
+            return self.connected, self.clock() - self.connected_at
+
+    def on_settings(self, data):
+        values = {name: number(data.get(name)) for name in pk_commands.LIMITS}
+        if None in values.values():
+            return
+        with self.lock:
+            if self.settings != values:
+                self.settings = values
+                self.changed.set()
+        self.settings_received.set()
+
+    def forget_settings(self):
+        with self.lock:
+            self.settings = None
+        self.settings_received.clear()
+
+    def wait(self, seconds):
+        time.sleep(seconds)
+
+    def wait_settings(self, timeout):
+        self.settings_received.wait(timeout)
+        with self.lock:
+            return self.settings
 
     def on_sensors(self, data):
         with self.lock:
@@ -206,6 +252,7 @@ class Station:
                 "door": self.door,
                 "boiler": self.boiler,
                 "processing": self.processing if running else None,
+                "settings": self.settings,
             }
 
 
@@ -222,11 +269,18 @@ def send(url, identity, payload, timeout=10):
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.status
+        body = response.read(10000)
+    try:
+        answer = json.loads(body.decode()) if body else None
+    except ValueError:
+        answer = None
+    return answer.get("command") if isinstance(answer, dict) else None
 
 
-def payload_for(identity, station):
+def payload_for(identity, station, journal=None):
     return {
+        "capabilities": ["commands"] if journal else [],
+        "results": journal.pending() if journal else [],
         "id": identity["id"],
         "version": version(),
         "local_ip": local_ip(),
@@ -241,6 +295,11 @@ def local_client(station):
     import socketio
 
     client = socketio.Client()
+    client.on("connect", station.on_connect)
+    client.on("disconnect", station.on_disconnect)
+    client.on("settings", station.on_settings)
+    # Réglages modifiés sur l'écran : à relire
+    client.on("/setSettings", lambda data=None: station.forget_settings())
     client.on("sensors", station.on_sensors)
     client.on("door", station.on_door)
     client.on("boiler", station.on_boiler)
@@ -260,25 +319,62 @@ def listen(client):
         time.sleep(5)
 
 
+def deliver(url, identity, station, journal):
+    """Envoie l'état et les résultats ; retourne (données envoyées, commande reçue)."""
+    payload = payload_for(identity, station, journal)
+    command = send(url, identity, payload)
+    journal.acknowledge(payload["results"])
+    return payload, command
+
+
+def settings_wanted(station, last_asked, now):
+    """Les réglages ne sont demandés que station au repos : la réponse de l'Ardbox
+    renvoie aussi l'état du capot."""
+    connected, since = station.link()
+    snapshot = station.snapshot()
+    return (connected and since >= pk_commands.WARMUP and snapshot["processing"] is None
+            and snapshot["settings"] is None
+            and (last_asked is None or now - last_asked >= SETTINGS_RETRY))
+
+
 def main():
     identity = load_identity()
     publish_station_file(identity)
     station = Station()
-    threading.Thread(target=listen, args=(local_client(station),), daemon=True).start()
+    client = local_client(station)
+    threading.Thread(target=listen, args=(client,), daemon=True).start()
 
     url = manager_url()
     if not url:
         log("aucun manager configuré, suivi à distance désactivé")
     status = None
     backoff = FAST
+    asked = None
+
+    journal = pk_commands.Journal(STATE_DIR, write_atomic)
+
+    def report():
+        try:
+            deliver(url, identity, station, journal)
+        except Exception:
+            pass  # le résultat reste dans le journal et sera renvoyé
+
+    runner = pk_commands.Runner(station, journal, client.emit, report)
+
     while True:
         station.changed.clear()
         publish_station_file(identity)
         delay = SLOW
         if url:
-            payload = payload_for(identity, station)
+            if settings_wanted(station, asked, time.monotonic()):
+                asked = time.monotonic()
+                try:
+                    client.emit("getSettings", {"getSettings": True})
+                except Exception:
+                    pass
+            command = None
             try:
-                send(url, identity, payload)
+                payload, command = deliver(url, identity, station, journal)
                 new_status, backoff = "connecté au manager", FAST
                 delay = FAST if payload["state"]["processing"] else SLOW
             except urllib.error.HTTPError as e:
@@ -293,6 +389,13 @@ def main():
             if new_status != status:
                 log(new_status)
                 status = new_status
+            if command:
+                log("commande reçue : %s" % command.get("type"))
+                try:
+                    runner.handle(command)
+                    report()
+                except Exception as e:
+                    log("commande abandonnée (%s)" % type(e).__name__)
         time.sleep(FAST)
         if delay > FAST:
             if backoff > FAST:

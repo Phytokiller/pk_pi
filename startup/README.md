@@ -32,7 +32,13 @@ Journal : `journalctl -u pk_server -u pk_healthcheck | grep pk_`
   `core/pk_agent.json`. Le rattachement à un compte se confirme dans le manager, page « Stations »,
   en vérifiant le code affiché par `live.html`.
 
-L'agent n'émet rien sur le serveur local et lit la base en lecture seule. Son identité est dans
-`/home/pi/.phytokiller/`. Tests : `python3 core/test/test_pk_agent.py`.
+Depuis cette page, l'administrateur du compte peut aussi demander un **calibrage**, une **mise à
+jour** ou un **redémarrage**. La station vient chercher la demande (rien n'entre depuis internet),
+la refuse pendant un traitement, ne l'exécute qu'une fois et l'abandonne après 5 minutes. Un
+calibrage n'est enregistré qu'une fois confirmé par la chaudière (`core/pk_commands.py`).
+
+L'agent lit la base en lecture seule et n'émet sur le serveur local que pour lire les réglages au
+repos ou appliquer un calibrage. Son identité est dans `/home/pi/.phytokiller/`.
+Tests : `python3 core/test/test_pk_agent.py` et `python3 core/test/test_pk_commands.py`.
 
 Installation complète et dépannage : [doc/INSTALLATION.md](../doc/INSTALLATION.md).
