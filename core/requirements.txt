@@ -1,6 +1,7 @@
 python-engineio==3.11.2
 python-socketio==4.4.0
-eventlet
+eventlet==0.32.0
+pyserial==3.4
 pynput
 requests
 keyboard

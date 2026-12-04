@@ -1,3 +1,5 @@
+> Notes historiques. La procédure à jour est dans [INSTALLATION.md](INSTALLATION.md).
+
 # raspberry
 
 > **ATTENTION**: Les écrans Chipsee avec pi intégré ont une distribution spéciale. **Ne pas faire de mise à jour.**
