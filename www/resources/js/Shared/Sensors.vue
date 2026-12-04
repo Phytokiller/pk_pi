@@ -39,12 +39,13 @@
 
 <script>
 
+import { computeAlarms } from '@/lib/alarms'
+
 export default {
 
   data() {
     return {
       form: null,
-      bath_temperature: this.$page.props.account.bath_temperature,
       websocketStatus: false,
       sensors: null,
       door: false,
@@ -52,8 +53,19 @@ export default {
       errors: {
         T1: false,
         T2: false,
-        temp: {}, 
+        temp: {
+          toHigh: false,
+          toLow: false,
+          diff: false,
+        },
       }
+    }
+  },
+
+  computed: {
+    // Suit les changements de consigne et de compte sans recharger l'écran.
+    bath_temperature() {
+      return this.$page.props.account.bath_temperature;
     }
   },
 
@@ -80,16 +92,13 @@ export default {
 
     checkAlarms() {
 
-      let limit = 2;
+      const alarms = computeAlarms(this.sensors, this.bath_temperature);
 
-      this.errors.T1 = (this.sensors.T1 > this.bath_temperature + limit);
-      this.errors.T2 = (this.sensors.T1 > this.bath_temperature + limit);
-
-      this.errors.temp.toHigh = (this.errors.T1 || this.errors.T2);
-
-      this.errors.temp.toLow = (this.sensors.T2 < this.bath_temperature - limit) ? true : false;
-      this.errors.temp.toLow = (this.sensors.T2 < this.bath_temperature - limit) ? true : false;
-      this.errors.temp.diff = ((this.sensors.T1 - this.sensors.T2) > limit || (this.sensors.T1 - this.sensors.T2) < limit) ? true : false;
+      this.errors.T1 = alarms.T1;
+      this.errors.T2 = alarms.T2;
+      this.errors.temp.toHigh = alarms.toHigh;
+      this.errors.temp.toLow = alarms.toLow;
+      this.errors.temp.diff = alarms.diff;
 
       this.$socket.emit('alarm', {
         temp: {

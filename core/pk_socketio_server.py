@@ -97,7 +97,7 @@ def handle_processing(sid, data):
 @sio.on('getStatus')
 def handle_processing(sid, data):
     print("getStatus %s" % data)
-    sio.emit('/gestStatus', data, broadcast=True, include_self=False)
+    sio.emit('/getStatus', data, broadcast=True, include_self=False)
 
 @sio.on('system')
 #{"cmd" : 'reboot'}
