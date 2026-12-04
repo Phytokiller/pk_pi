@@ -16,18 +16,18 @@
       <div class="text-center text-sm opacity-70 py-1 mb-2">Consigne {{ bath_temperature | decimal }} °C</div>
 
       <div class="flex items-center rounded-2xl bg-white bg-opacity-10 px-4 py-2 mb-2">
-        <span class="rounded-full w-4 h-4 mr-3 flex-shrink-0" :class="door ? 'bg-green-400' : 'bg-red-400'"/>
+        <span class="rounded-full w-4 h-4 mr-3 flex-shrink-0" :class="door === null ? 'bg-gray-400' : door ? 'bg-green-400' : 'bg-red-400'"/>
         <div>
           <div class="text-sm opacity-70">Capot</div>
-          <div class="text-lg font-semibold mt-1">{{ door ? 'Fermé' : 'Ouvert' }}</div>
+          <div class="text-lg font-semibold mt-1">{{ door === null ? '—' : door ? 'Fermé' : 'Ouvert' }}</div>
         </div>
       </div>
 
       <div class="flex items-center rounded-2xl bg-white bg-opacity-10 px-4 py-2">
-        <span class="rounded-full w-4 h-4 mr-3 flex-shrink-0" :class="boiler ? 'bg-green-400' : 'bg-red-400'"/>
+        <span class="rounded-full w-4 h-4 mr-3 flex-shrink-0" :class="boiler ? 'bg-yellow-400' : 'bg-gray-400'"/>
         <div>
-          <div class="text-sm opacity-70">Chaudière</div>
-          <div class="text-lg font-semibold mt-1">{{ boiler ? 'En chauffe' : 'Arrêtée' }}</div>
+          <div class="text-sm opacity-70">Chauffe</div>
+          <div class="text-lg font-semibold mt-1">{{ boiler === null ? '—' : boiler ? 'Demandée' : 'Non demandée' }}</div>
         </div>
       </div>
 
@@ -54,8 +54,6 @@ export default {
       form: null,
       websocketStatus: false,
       sensors: null,
-      door: false,
-      boiler: false,
       errors: {
         T1: false,
         T2: false,
@@ -72,6 +70,12 @@ export default {
     // Suit les changements de consigne et de compte sans recharger l'écran.
     bath_temperature() {
       return this.$page.props.account.bath_temperature;
+    },
+    door() {
+      return this.$store.state.door;
+    },
+    boiler() {
+      return this.$store.state.boiler;
     }
   },
 
@@ -80,11 +84,16 @@ export default {
       console.log("Socket connected from Sensors component");
       this.websocketStatus = true;
       this.listen();
+      // L'Ardbox ne signale que les changements : on lui demande où elle en est.
+      // Jamais pendant un bain, qu'un capot signalé ouvert arrêterait.
+      if (!this.$store.state.running) this.$socket.emit('getStatus', { getStatus: true });
     },
     disconnect: function() {
       console.log("Socket disconnected from Sensors component");
       this.websocketStatus = false;
       this.stopListening();
+      this.$store.commit('door', null);
+      this.$store.commit('boiler', null);
     }
   },
 
@@ -126,11 +135,11 @@ export default {
       });
 
       this.sockets.subscribe('door', (data) => {
-          this.door = data.door;
+          this.$store.commit('door', data.door);
       });
 
       this.sockets.subscribe('boiler', (data) => {
-          this.boiler = data.boiler;
+          this.$store.commit('boiler', data.boiler);
       });
 
       this.sockets.subscribe('/syncFromManager', (data) => {

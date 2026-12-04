@@ -20,7 +20,7 @@
   <div class="card">T1<b id="t1">–</b></div>
   <div class="card">T2<b id="t2">–</b></div>
   <div class="card">Capot<b id="door">–</b></div>
-  <div class="card">Chaudière<b id="boiler">–</b></div>
+  <div class="card">Chauffe demandée<b id="boiler">–</b></div>
   <div class="card">Traitement<b id="bath">Aucun</b><span id="detail"></span></div>
 </main>
 <footer>Lecture seule. Code de la station : <strong id="code">–</strong></footer>
@@ -60,7 +60,7 @@
     socket.on('disconnect', function () { $('link').textContent = 'Station déconnectée'; });
     socket.on('sensors', function (d) { lastSensors = Date.now(); $('t1').textContent = temp(d.T1); $('t2').textContent = temp(d.T2); });
     socket.on('door', function (d) { $('door').textContent = d.door ? '🟢' : '🔴'; });
-    socket.on('boiler', function (d) { $('boiler').textContent = d.boiler ? '🟢' : '🔴'; });
+    socket.on('boiler', function (d) { $('boiler').textContent = d.boiler ? '🟠' : '⚪'; });
     socket.on('/processing', function (d) {
       lastBath = Date.now();
       $('bath').textContent = d.elapsed_time;
