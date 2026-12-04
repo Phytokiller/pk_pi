@@ -24,32 +24,57 @@
   <div class="card">Traitement<b id="bath">Aucun</b><span id="detail"></span></div>
 </main>
 <footer>Lecture seule. Code de la station : <strong id="code">–</strong></footer>
-<script src="js/vendor/socket.io-2.4.0.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var lastSensors = 0, lastBath = 0;
-  // WebSocket en premier : le serveur n'envoie pas d'en-têtes CORS pour le mode "polling".
-  var socket = io('http://' + location.hostname + ':5000', { transports: ['websocket', 'polling'] });
-  function temp(v) { var n = parseFloat(v); return isNaN(n) ? '–' : n.toFixed(1) + ' °C'; }
-  function noBath() { $('bath').textContent = 'Aucun'; $('detail').textContent = ''; }
-  socket.on('connect', function () { $('link').textContent = 'En direct'; });
-  socket.on('disconnect', function () { $('link').textContent = 'Station déconnectée'; });
-  socket.on('sensors', function (d) { lastSensors = Date.now(); $('t1').textContent = temp(d.T1); $('t2').textContent = temp(d.T2); });
-  socket.on('door', function (d) { $('door').textContent = d.door ? '🟢' : '🔴'; });
-  socket.on('boiler', function (d) { $('boiler').textContent = d.boiler ? '🟢' : '🔴'; });
-  socket.on('/processing', function (d) {
-    lastBath = Date.now();
-    $('bath').textContent = d.elapsed_time;
-    $('detail').textContent = d.bath + ' : ' + (d.palettes || []).map(function (p) { return p.number; }).join(', ');
-  });
-  socket.on('/stop', noBath);
-  setInterval(function () {
-    $('cards').className = Date.now() - lastSensors > 30000 ? 'off' : '';
-    if (Date.now() - lastBath > 10000) noBath();
-  }, 1000);
-  fetch('station.json', { cache: 'no-store' }).then(function (r) { return r.json(); })
-    .then(function (s) { $('code').textContent = s.code; }).catch(function () {});
+  // Certains réseaux coupent un chargement en cours de route : on réessaie.
+  function pause(attempt) { return Math.min(attempt, 10) * 1000; }
+
+  function loadSocketIo(attempt) {
+    var script = document.createElement('script');
+    var retry = function () {
+      script.remove();
+      $('link').textContent = 'Chargement interrompu, nouvel essai…';
+      setTimeout(function () { loadSocketIo(attempt + 1); }, pause(attempt));
+    };
+    script.src = 'js/vendor/socket.io-2.4.0.js' + (attempt > 1 ? '?essai=' + attempt : '');
+    script.onload = function () { if (window.io) follow(); else retry(); };
+    script.onerror = retry;
+    document.body.appendChild(script);
+  }
+
+  function loadCode(attempt) {
+    fetch('station.json', { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (s) { $('code').textContent = s.code; })
+      .catch(function () { setTimeout(function () { loadCode(attempt + 1); }, pause(attempt)); });
+  }
+
+  function follow() {
+    $('link').textContent = 'Connexion…';
+    var lastSensors = 0, lastBath = 0;
+    // WebSocket en premier : le serveur n'envoie pas d'en-têtes CORS pour le mode "polling".
+    var socket = io('http://' + location.hostname + ':5000', { transports: ['websocket', 'polling'] });
+    function temp(v) { var n = parseFloat(v); return isNaN(n) ? '–' : n.toFixed(1) + ' °C'; }
+    function noBath() { $('bath').textContent = 'Aucun'; $('detail').textContent = ''; }
+    socket.on('connect', function () { $('link').textContent = 'En direct'; });
+    socket.on('disconnect', function () { $('link').textContent = 'Station déconnectée'; });
+    socket.on('sensors', function (d) { lastSensors = Date.now(); $('t1').textContent = temp(d.T1); $('t2').textContent = temp(d.T2); });
+    socket.on('door', function (d) { $('door').textContent = d.door ? '🟢' : '🔴'; });
+    socket.on('boiler', function (d) { $('boiler').textContent = d.boiler ? '🟢' : '🔴'; });
+    socket.on('/processing', function (d) {
+      lastBath = Date.now();
+      $('bath').textContent = d.elapsed_time;
+      $('detail').textContent = d.bath + ' : ' + (d.palettes || []).map(function (p) { return p.number; }).join(', ');
+    });
+    socket.on('/stop', noBath);
+    setInterval(function () {
+      $('cards').className = Date.now() - lastSensors > 30000 ? 'off' : '';
+      if (Date.now() - lastBath > 10000) noBath();
+    }, 1000);
+  }
+
+  loadCode(1);
+  loadSocketIo(1);
 })();
 </script>
 </body>
