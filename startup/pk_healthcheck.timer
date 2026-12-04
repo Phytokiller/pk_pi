@@ -1,0 +1,9 @@
+[Unit]
+Description=Phytokiller : controle periodique apres mise a jour
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

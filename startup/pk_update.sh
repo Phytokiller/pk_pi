@@ -8,6 +8,14 @@ BRANCH="${PK_BRANCH:-master}"
 BACKUP_DIR="${PK_BACKUP_DIR:-/home/pi/pk_db_backups}"
 LOCK_FILE="${PK_LOCK_FILE:-/tmp/pk_update.lock}"
 PENDING=".git/pk_update_pending"
+# Version à l'essai après une mise à jour : contient la dernière version confirmée
+PROBATION=".git/pk_probation"
+# Version rejetée : ignorée tant qu'une nouvelle n'est pas publiée
+BAD_REV=".git/pk_bad_rev"
+UNIT_DIR="${PK_UNIT_DIR:-/etc/systemd/system}"
+LIB_DIR="${PK_LIB_DIR:-/usr/local/lib/phytokiller}"
+SUDO="${PK_SUDO-sudo -n}"
+SYSTEMCTL="${PK_SYSTEMCTL:-systemctl}"
 
 log() { echo "pk_update: $*"; }
 
@@ -56,8 +64,8 @@ repair() {
 # Ne touche qu'aux fichiers dont les droits sont faux : un chown/chmod récursif
 # à chaque démarrage forçait git à réécrire tous les fichiers.
 fix_permissions() {
-    sudo -n find "$APP_DIR" ! -group www-data -exec chgrp -h www-data {} +
-    sudo -n find www/storage www/bootstrap/cache ! -type l ! -perm -777 -exec chmod 777 {} +
+    $SUDO find "$APP_DIR" ! -group www-data -exec chgrp -h www-data {} +
+    $SUDO find www/storage www/bootstrap/cache ! -type l ! -perm -777 -exec chmod 777 {} +
     git update-index -q --refresh >/dev/null 2>&1
 }
 
@@ -71,6 +79,21 @@ wait_network() {
     return 1
 }
 
+# Refuse une version manifestement cassée avant de l'installer.
+validate_rev() {
+    for f in startup/pk_update.sh core/pk_socketio_server.py core/pk_socketio_client_ardbox.py \
+             www/public/index.php www/public/js/app.js; do
+        size=$(git cat-file -s "$1:$f" 2>/dev/null) && [ "$size" -gt 0 ] || { log "fichier absent ou vide : $f"; return 1; }
+    done
+    for f in $(git ls-tree --name-only "$1" startup/ | grep '\.sh$'); do
+        git show "$1:$f" | sh -n || { log "erreur de syntaxe : $f"; return 1; }
+    done
+    for f in $(git ls-tree --name-only "$1" core/ | grep '\.py$'); do
+        git show "$1:$f" | python3 -c 'import sys; compile(sys.stdin.buffer.read(), sys.argv[1], "exec")' "$f" \
+            || { log "erreur de syntaxe : $f"; return 1; }
+    done
+}
+
 fetch_code() {
     if ! wait_network; then
         log "pas de réseau, mise à jour ignorée"
@@ -80,11 +103,25 @@ fetch_code() {
         log "échec du téléchargement, mise à jour ignorée"
         return 0
     fi
-    if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
-        log "nouvelle version : $(git log -1 --format='%h %s' FETCH_HEAD)"
+    new=$(git rev-parse FETCH_HEAD)
+    if [ "$(git rev-parse HEAD)" != "$new" ]; then
+        if [ "$new" = "$(cat "$BAD_REV" 2>/dev/null)" ]; then
+            log "version $(git log -1 --format='%h' "$new") déjà rejetée, en attente d'une suivante"
+            return 0
+        fi
+        if ! validate_rev "$new"; then
+            log "ERREUR: nouvelle version rejetée"
+            echo "$new" > "$BAD_REV"
+            return 0
+        fi
+        log "nouvelle version : $(git log -1 --format='%h %s' "$new")"
+        # On garde la dernière version confirmée tant que l'essai n'est pas terminé.
+        if [ ! -s "$PROBATION" ]; then
+            git rev-parse HEAD > "$PROBATION"
+        fi
         touch "$PENDING"
         sync
-        git reset -q --hard FETCH_HEAD || return 1
+        git reset -q --hard "$new" || return 1
     fi
 }
 
@@ -122,6 +159,30 @@ apply_update() {
     log "mise à jour appliquée"
 }
 
+# Installe les services modifiés : un "git pull" seul ne les met pas à jour.
+# Pris en compte au prochain redémarrage des services.
+install_units() {
+    changed=""
+    for f in startup/*.service startup/*.timer; do
+        [ -s "$f" ] || continue
+        name=${f##*/}
+        cmp -s "$f" "$UNIT_DIR/$name" && continue
+        $SUDO cp "$f" "$UNIT_DIR/$name" || return 1
+        log "service installé : $name"
+        changed="$changed $name"
+    done
+    # Le contrôle de santé est exécuté depuis une copie hors du dépôt, remplacée
+    # seulement par une version confirmée.
+    if [ -s startup/pk_healthcheck.sh ] && { [ ! -s "$PROBATION" ] || [ ! -s "$LIB_DIR/pk_healthcheck.sh" ]; } \
+       && ! cmp -s startup/pk_healthcheck.sh "$LIB_DIR/pk_healthcheck.sh"; then
+        $SUDO mkdir -p "$LIB_DIR" && $SUDO cp startup/pk_healthcheck.sh "$LIB_DIR/pk_healthcheck.sh" || return 1
+    fi
+    [ -n "$changed" ] || return 0
+    $SUDO $SYSTEMCTL daemon-reload
+    $SUDO $SYSTEMCTL enable $changed >/dev/null 2>&1
+    [ -f "$UNIT_DIR/pk_healthcheck.timer" ] && $SUDO $SYSTEMCTL start --no-block pk_healthcheck.timer
+}
+
 main() {
     # Un seul lancement à la fois.
     exec 9>>"$LOCK_FILE"
@@ -133,6 +194,7 @@ main() {
     fetch_code
     fix_permissions
     apply_update
+    install_units || log "ERREUR: installation des services impossible"
     sync
     log "terminé, version $(git log -1 --format='%h')"
 }
