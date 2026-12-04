@@ -76,6 +76,7 @@
 
   import Layout from '@/Shared/Layout'
   import Pagination from '@/Shared/Pagination'
+  import { hasJustClosed } from '@/lib/door'
 
   export default {
 
@@ -102,16 +103,18 @@
       // If none selected get default palettes
       this.selected = (this.$store.state.palettes.length >= 1) ? this.$store.state.palettes : this.default;
 
-      this.listen();
+    },
 
+    computed: {
+      door() {
+        return this.$store.state.door;
+      },
     },
 
     watch: {
-      mode: function (newMode, oldMode) {
-        if(newMode)
-          this.listen();
-        else
-          this.stopListening();
+      // Mode automatique : le bain démarre quand on ferme le capot
+      door(now, before) {
+        if(this.mode && this.selected.length > 0 && hasJustClosed(before, now)) this.start();
       }
     },
 
@@ -130,19 +133,6 @@
       start() {
         let form = this.$inertia.form({'palettes': this.selected});
         form.post(route('baths.store'));
-      },
-
-      listen() {
-        console.log('Welcome : Start listening from door.')
-        this.sockets.subscribe('door', (data) => {
-            this.door = data.door;
-            if(this.door && this.selected.length > 0) this.start();
-        });
-      },
-
-      stopListening() {
-        console.log('Welcome : Stop listening from door.')
-        this.sockets.unsubscribe('door');
       },
 
     }
