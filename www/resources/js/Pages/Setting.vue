@@ -1,59 +1,50 @@
 <template>
-  <div class="w-full flex flex-col h-full p-4">
+  <div class="w-full flex flex-col flex-1 min-h-0 p-4">
 
-    <h1 class="text-2xl mb-4">Paramètres de la station</h1>
-
-    <div class="flex items-center mb-4" v-if="settingsreceived">
-
-      <div class="mr-2">
-        <label class="block mb-2">Offset T1 (°C)</label>
-        <vue-number-input v-model="form.T1offset" :step="0.1" :min="-20" :max="20" inline controls size="large"></vue-number-input>
-      </div>
-
-      <div>
-        <label class="block mb-2">Offset T2 (°C)</label>
-        <vue-number-input v-model="form.T2offset" :step="0.1" :min="-20" :max="20" inline controls size="large"></vue-number-input>
-      </div>
-
+    <div class="flex flex-shrink-0 items-center justify-between mb-4">
+      <h1 class="text-2xl font-bold">Paramètres de la station</h1>
+      <inertia-link :href="route('welcome')" class="btn btn-secondary">Fermer</inertia-link>
     </div>
 
-    <div class="flex items-center mb-4" v-if="settingsreceived">
-
-      <div>
-        <label class="block mb-2">Température chaudière</label>
-        <vue-number-input v-model="form.Tboiler" :step="0.1" :min="0" :max="100" inline controls size="large"></vue-number-input>
+    <div v-if="settingsreceived" class="flex-shrink-0">
+      <div class="grid grid-cols-3 gap-3">
+        <div class="card p-3 station-number">
+          <label class="block mb-3 text-center text-gray-600">Offset sonde 1 (°C)</label>
+          <vue-number-input v-model="form.T1offset" :step="0.1" :min="-20" :max="20" controls size="large"></vue-number-input>
+        </div>
+        <div class="card p-3 station-number">
+          <label class="block mb-3 text-center text-gray-600">Offset sonde 2 (°C)</label>
+          <vue-number-input v-model="form.T2offset" :step="0.1" :min="-20" :max="20" controls size="large"></vue-number-input>
+        </div>
+        <div class="card p-3 station-number">
+          <label class="block mb-3 text-center text-gray-600">Chaudière (°C)</label>
+          <vue-number-input v-model="form.Tboiler" :step="0.1" :min="0" :max="100" controls size="large"></vue-number-input>
+        </div>
       </div>
-
+      <button @click="updateSettings" type="button" class="btn btn-primary w-full h-16 mt-4">Enregistrer les réglages</button>
     </div>
 
-    <div class="flex items-center mb-4" v-else>
-
-      <span class="text-sm animate-pulse">En attente des informations de la chaudière.</span>
-
+    <div v-else class="card flex flex-shrink-0 items-center justify-center h-32 text-lg text-gray-500">
+      <span class="animate-pulse">En attente des informations de la chaudière.</span>
     </div>
 
-    <div class="flex items-center mb-4">
+    <div class="flex-1"></div>
 
-      <div>
-        <button @click="sendRebootCmd" type="button" class="mt-4 mr-4 p-3 bg-indigo-800 rounded text-white text-2xl">
-          <svg xmlns="http://www.w3.org/2000/svg" class="inline-block h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          Redémarrer la station
-        </button>
-        <button @click="sendUpdateCmd" type="button" class="mt-4 p-3 bg-indigo-800 rounded text-white text-2xl">
-          <svg xmlns="http://www.w3.org/2000/svg" class="inline-block h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          Mise à jour système
-        </button>
-      </div>
-
+    <div class="flex-shrink-0 text-sm font-semibold uppercase tracking-wider text-gray-500 mb-2">Système</div>
+    <div class="grid grid-cols-2 gap-3 flex-shrink-0">
+      <button @click="confirmThen('reboot', sendRebootCmd)" type="button" class="btn h-20" :class="pending === 'reboot' ? 'bg-red-600 text-white' : 'btn-secondary'">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        {{ pending === 'reboot' ? 'Toucher pour confirmer' : 'Redémarrer la station' }}
+      </button>
+      <button @click="confirmThen('update', sendUpdateCmd)" type="button" class="btn h-20" :class="pending === 'update' ? 'bg-red-600 text-white' : 'btn-secondary'">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        {{ pending === 'update' ? 'Toucher pour confirmer' : 'Mise à jour système' }}
+      </button>
     </div>
-
-    <button v-if="settingsreceived" @click="updateSettings" type="button" class="mt-4 p-3 bg-indigo-800 rounded text-white text-2xl">Mettre à jour</button>
-
-    <inertia-link :href="route('welcome')" class="mt-4 p-3 bg-gray-300 rounded text-2xl text-center">Fermer</inertia-link>
 
   </div>
 </template>
@@ -79,9 +70,11 @@
     data() {
       return {
         settingsreceived: false,
+        pending: null,
+        pendingTimer: null,
         form: this.$inertia.form({
           T1offset: parseFloat(this.settings.offset_T1),
-          T2offset: parseFloat(this.settings.offset_T1),
+          T2offset: parseFloat(this.settings.offset_T2),
           Tboiler: parseFloat(this.account.bath_temperature),
         }),
       }
@@ -120,6 +113,18 @@
 
       },
 
+      // Redémarrage et mise à jour demandent un second appui dans les 4 secondes
+      confirmThen(name, action) {
+        clearTimeout(this.pendingTimer);
+        if (this.pending === name) {
+          this.pending = null;
+          action();
+          return;
+        }
+        this.pending = name;
+        this.pendingTimer = setTimeout(() => { this.pending = null; }, 4000);
+      },
+
       sendRebootCmd() {
         this.$socket.emit('system', { cmd: 'sudo reboot'} );
       },
@@ -137,6 +142,7 @@
     },
 
     beforeDestroy() {
+      clearTimeout(this.pendingTimer);
       this.stopListening();
     },
 

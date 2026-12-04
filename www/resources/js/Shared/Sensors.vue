@@ -1,37 +1,43 @@
 <template>
   <div class="text-white">
 
-    <div class="flex flex-col text-2xl" v-if="websocketStatus && sensors">
+    <div class="flex flex-col" v-if="websocketStatus && sensors">
 
-        <div class="py-4 px-4 border-b border-indigo-400" :class="{'bg-red-400 animate-pulse': errors.T1}">
-          T1:  {{ sensors.T1 | decimal }}°C
-        </div>
+      <div class="rounded-2xl px-4 py-2 mb-2" :class="errors.T1 ? 'bg-red-500 animate-pulse' : 'bg-white bg-opacity-10'">
+        <div class="text-sm opacity-70">Sonde 1</div>
+        <div class="text-4xl font-bold mt-1">{{ sensors.T1 | decimal }}<span class="text-xl font-normal ml-1">°C</span></div>
+      </div>
 
-        <div class="py-4 px-4 border-b border-indigo-400" :class="{'bg-red-400 animate-pulse': errors.T2}">
-          T2:  {{ sensors.T2 | decimal }}°C
-        </div>
+      <div class="rounded-2xl px-4 py-2 mb-2" :class="errors.T2 ? 'bg-red-500 animate-pulse' : 'bg-white bg-opacity-10'">
+        <div class="text-sm opacity-70">Sonde 2</div>
+        <div class="text-4xl font-bold mt-1">{{ sensors.T2 | decimal }}<span class="text-xl font-normal ml-1">°C</span></div>
+      </div>
 
-        <div class="py-4 px-4 border-b border-indigo-400">
-          <span v-if="door" class="rounded-full inline-block mr-2 w-3 h-3 bg-green-500"/>
-          <span v-else class="rounded-full inline-block mr-2 w-3 h-3 bg-red-400"/>
-          Capot
-        </div>
+      <div class="text-center text-sm opacity-70 py-1 mb-2">Consigne {{ bath_temperature | decimal }} °C</div>
 
-        <div class="py-4 px-4 border-b border-indigo-400">
-          <span v-if="boiler" class="rounded-full inline-block mr-2 w-3 h-3 bg-green-500"/>
-          <span v-else class="rounded-full inline-block mr-2 w-3 h-3 bg-red-400"/>
-          Chaudière
+      <div class="flex items-center rounded-2xl bg-white bg-opacity-10 px-4 py-2 mb-2">
+        <span class="rounded-full w-4 h-4 mr-3 flex-shrink-0" :class="door ? 'bg-green-400' : 'bg-red-400'"/>
+        <div>
+          <div class="text-sm opacity-70">Capot</div>
+          <div class="text-lg font-semibold mt-1">{{ door ? 'Fermé' : 'Ouvert' }}</div>
         </div>
+      </div>
+
+      <div class="flex items-center rounded-2xl bg-white bg-opacity-10 px-4 py-2">
+        <span class="rounded-full w-4 h-4 mr-3 flex-shrink-0" :class="boiler ? 'bg-green-400' : 'bg-red-400'"/>
+        <div>
+          <div class="text-sm opacity-70">Chaudière</div>
+          <div class="text-lg font-semibold mt-1">{{ boiler ? 'En chauffe' : 'Arrêtée' }}</div>
+        </div>
+      </div>
 
     </div>
 
     <div class="flex flex-col h-full justify-center items-center" v-else>
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
       </svg>
-      <span class="text-xs text-center mt-2 opacity-60">
-        En attente des sondes
-      </span>
+      <span class="text-sm text-center mt-3 opacity-70">En attente des sondes</span>
     </div>
 
   </div>

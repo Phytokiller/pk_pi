@@ -1,90 +1,72 @@
 <template>
-  <div class="w-full flex flex-col h-full text-center pt-4">
+  <div class="w-full flex flex-col flex-1 min-h-0 p-4 text-center">
 
-    Sélection des palettes
+    <div class="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-2">Sélection des palettes</div>
 
-    <div class="flex items-center justify-center text-4xl text-center w-full mt-2">
+    <div class="flex items-stretch flex-shrink-0">
 
       <!-- PREVIOUS CHEVRON -->
-      <inertia-link v-if="palettes.prev_page_url" :href="palettes.prev_page_url">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <component :is="palettes.prev_page_url ? 'inertia-link' : 'div'" :href="palettes.prev_page_url" class="card flex flex-shrink-0 items-center justify-center w-24" :class="palettes.prev_page_url ? 'pressable' : 'opacity-30'" aria-label="Palette précédente">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
         </svg>
-      </inertia-link>
-      <div v-else>
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-        </svg>
-      </div>
+      </component>
 
       <!-- CURRENT PALETTE -->
-      <div v-for="palette in palettes.data" :key="palette.id" class="flex-1">
-
-        <button @click="select(palette)" class="border rounded p-4 border-gray-400">
-          {{ palette.number }}
+      <div class="flex-1 min-w-0 mx-3">
+        <button v-for="palette in palettes.data" :key="palette.id" type="button" @click="select(palette)" class="card pressable w-full h-36 flex flex-col items-center justify-center border-2 border-indigo-300 focus:outline-none">
+          <span class="text-4xl font-bold text-indigo-900">{{ palette.number }}</span>
+          <span v-if="palette.bath.length > 0" class="mt-2 px-3 py-1 rounded-full text-sm font-semibold bg-yellow-100 text-yellow-800">Traitée le {{ palette.bath[0].created_at_formated }}</span>
+          <span v-else class="mt-2 px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800">Non traitée</span>
+          <span class="mt-2 text-sm text-indigo-600 font-semibold">+ Toucher pour ajouter</span>
         </button>
-        <span v-if="palette.bath.length > 0" class="block text-sm text-yellow-500 mt-1">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          Traitée le {{ palette.bath[0].created_at_formated }}
-        </span>
-        <span v-else class="block text-sm text-green-500 mt-1">non traitée</span>
-
       </div>
 
       <!-- NEXT CHEVRON -->
-      <inertia-link v-if="palettes.next_page_url" :href="palettes.next_page_url">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20 cursor-pointer" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <component :is="palettes.next_page_url ? 'inertia-link' : 'div'" :href="palettes.next_page_url" class="card flex flex-shrink-0 items-center justify-center w-24" :class="palettes.next_page_url ? 'pressable' : 'opacity-30'" aria-label="Palette suivante">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
-      </inertia-link>
-      <div v-else>
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-        </svg>
-      </div>
+      </component>
 
     </div>
 
-    <div v-if="selected.length > 0" class="flex flex-1 flex-col overflow-x-auto items-center justify-center border-t border-b my-8">
-
-      Palettes sélectionées :
-
-      <div class="flex items-center justify-center mt-2">
-
-        <div v-for="(palette, index) in selected" :key="palette.id" @click="deselect(index)" class="cursor-pointer flex border p-4 items-center justify-center text-2xl">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-1 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-          </svg>
-          {{ palette.number}}
+    <div v-if="selected.length > 0" class="flex flex-1 flex-col min-h-0 mt-4">
+      <div class="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-2">Palettes sélectionnées ({{ selected.length }})</div>
+      <div class="flex-1 min-h-0 overflow-y-auto">
+        <div class="flex flex-wrap justify-center">
+          <button v-for="(palette, index) in selected" :key="palette.id" type="button" @click="deselect(index)" class="card pressable flex items-center h-16 pl-5 pr-3 m-1 text-2xl font-semibold focus:outline-none">
+            {{ palette.number }}
+            <span class="ml-3 flex items-center justify-center w-10 h-10 rounded-full bg-red-100 text-red-600">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </span>
+          </button>
         </div>
-
       </div>
-
     </div>
 
-    <div v-else class="flex flex-1 items-center justify-center">Aucune palette sélectionnée.</div>
+    <div v-else class="flex flex-1 items-center justify-center text-lg text-gray-500">Aucune palette sélectionnée.</div>
 
-    <div class="text-center" v-if="selected.length > 0">
-      <div class="flex flex-col items-center justify-center">
+    <div class="flex flex-shrink-0 items-stretch h-24 mt-3" v-if="selected.length > 0">
 
-        <label for="mode" class="flex items-center cursor-pointer mr-4">
-          <div class="relative">
-            <input id="mode" type="checkbox" v-model="mode" class="sr-only" />
-            <div class="w-10 h-4 bg-gray-400 rounded-full shadow-inner"></div>
-            <div class="dot absolute w-6 h-6 bg-white rounded-full shadow -left-1 -top-1 transition"></div>
-          </div>
-          <div class="ml-3 text-gray-700 font-medium">
-            Mode automatique
-          </div>
-        </label>
+      <label for="mode" class="card pressable flex flex-shrink-0 items-center w-64 px-4 mr-3 text-left">
+        <div class="relative flex-shrink-0">
+          <input id="mode" type="checkbox" v-model="mode" class="sr-only" />
+          <div class="track w-16 h-9 rounded-full bg-gray-300"></div>
+          <div class="dot absolute w-7 h-7 bg-white rounded-full shadow top-1 left-1"></div>
+        </div>
+        <div class="ml-3">
+          <div class="text-lg font-semibold">Automatique</div>
+          <div class="text-sm text-gray-500 mt-1" :class="{ 'animate-pulse': mode }">{{ mode ? 'Attend le capot' : 'Désactivé' }}</div>
+        </div>
+      </label>
 
-        <span v-if="mode" class="text-sm animate-pulse">En attente du capteur de déclenchement...</span>
-        <span v-else class="text-sm text-yellow-500">Mode automatique desactivé</span>
-      </div>
-
-      <button type="button" @click="start" class="block w-full mt-6 border-t bg-green-400 border-green-600 text-white font-bold px-4 py-6 text-4xl uppercase tracking-wider focus:outline-none hover:bg-blue-2000"> Démarrage manuel</button>
+      <button type="button" @click="start" class="btn flex-1 bg-green-600 text-white text-3xl font-bold uppercase tracking-wide shadow-lg focus:outline-none">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-9 w-9 mr-3" viewBox="0 0 20 20" fill="currentColor"><path d="M6 4l10 6-10 6V4z" /></svg>
+        Démarrer
+      </button>
     </div>
 
   </div>
@@ -171,9 +153,16 @@
 
 <style scoped>
 
+  .track, .dot {
+    transition: transform 150ms ease-out, background-color 150ms ease-out;
+  }
+
+  input:checked ~ .track {
+    background-color: #16a34a;
+  }
+
   input:checked ~ .dot {
-    transform: translateX(100%);
-    background-color: #48bb78;
+    transform: translateX(1.75rem);
   }
 
 </style>

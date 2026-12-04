@@ -1,10 +1,13 @@
 <template>
-  <div class="w-full flex flex-col h-full text-center pt-4">
-
-    <p class="pb-4">La station n'a pas de compte enregistré. Vous devez synchroniser votre compte depuis le manager.</p>
-
-    <p>Connexion avec le manager : <span v-if="websocketStatus">OK</span><span v-else>Pas de connexion</span></p>
-
+  <div class="w-full min-h-screen flex items-center justify-center p-8 text-center">
+    <div class="card max-w-xl p-8">
+      <h1 class="text-2xl font-bold mb-4">Aucun compte sur cette station</h1>
+      <p class="text-lg leading-relaxed">La station n'a pas de compte enregistré. Vous devez synchroniser votre compte depuis le manager.</p>
+      <div class="mt-6 inline-flex items-center px-4 py-3 rounded-full bg-gray-100 text-lg">
+        <span class="w-4 h-4 rounded-full mr-3" :class="websocketStatus ? 'bg-green-500' : 'bg-red-400'"></span>
+        Connexion avec le manager : {{ websocketStatus ? 'OK' : 'Pas de connexion' }}
+      </div>
+    </div>
   </div>
 </template>
 
