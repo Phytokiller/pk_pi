@@ -121,8 +121,18 @@ download() {
     done
 }
 
+# Réglage des adaptateurs réseau à problème, avant tout téléchargement.
+fix_network() {
+    [ -s core/pk_net.py ] || return 0
+    $SUDO python3 core/pk_net.py || log "réglage réseau impossible"
+}
+
 fetch_code() {
-    if ! wait_network; then
+    wait_network
+    online=$?
+    # Même sans internet : le réseau du site en profite aussi.
+    fix_network
+    if [ "$online" -ne 0 ]; then
         log "pas de réseau, mise à jour ignorée"
         return 0
     fi
