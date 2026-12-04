@@ -5,6 +5,8 @@ import serial
 import json
 import os
 
+from pk_system import allowed_command
+
 s_io = socketio.Client()
 
 # Open Serial
@@ -82,10 +84,13 @@ def handle_getStatus(data):
     sendSerial('!getStatus\n')
 
 @s_io.on('/system')
-def handle_getStatus(data):
-    print("receive system")
-    print(data['cmd'])
-    os.system(data['cmd'])
+def handle_system(data):
+    print("receive system %s" % data)
+    command = allowed_command(data)
+    if command is None:
+        print("system command refused")
+        return
+    os.system(command)
 
 
 @s_io.on('/setSettings')

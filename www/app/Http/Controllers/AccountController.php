@@ -45,7 +45,7 @@ class AccountController extends Controller
         $ids = [];
 
         foreach ($request->account['users'] as $user) {
-            User::updateOrCreate([
+            User::withTrashed()->updateOrCreate([
                 'id' => $user['id'],
             ], [
                 'first_name' => $user['first_name'],
@@ -57,9 +57,7 @@ class AccountController extends Controller
 
         $account->users()->sync($ids);
 
-        $this->settings->account_id = $account->id;
-        $this->settings->user_id = $account->users()->first()->id;
-        $this->settings->update();
+        $this->useAccount($account);
 
         // Upsert palettes from manager
         Palette::upsert($request->palettes,
@@ -72,7 +70,9 @@ class AccountController extends Controller
             $baths = collect($request->baths);
 
             $baths->each(function ($item, $key) {
-                $bath = Bath::updateOrCreate([
+                // withTrashed : un bain déjà supprimé sur la station doit être
+                // mis à jour, pas recréé (sinon la synchronisation échoue)
+                $bath = Bath::withTrashed()->updateOrCreate([
                     'id' => $item['id'],
                     'account_id' => $item['account_id'],
                 ], [
@@ -95,9 +95,11 @@ class AccountController extends Controller
 
 
         // RETURN THE LOCAL BATHS TO THE MANAGER
+        // Ceux du compte synchronisé : $this->pk garde la sélection d'avant la
+        // requête et renverrait les bains et le compteur d'un autre compte.
         return response()->json([
-            'counter' => $this->pk->currentAccount()->bath_counter,
-            'items' => $this->pk->currentAccount()->baths()
+            'counter' => $account->bath_counter,
+            'items' => $account->baths()
                                     ->where('created_at', '>', Carbon::now()->submonths(2))
                                     ->whereHas('measures')
                                     ->whereHas('palettes')
@@ -139,9 +141,7 @@ class AccountController extends Controller
 
         $account->users()->sync($ids);
 
-        $this->settings->account_id = $account->id;
-        $this->settings->user_id = $account->users()->first()->id;
-        $this->settings->update();
+        $this->useAccount($account);
 
         return $account;
     }
@@ -149,10 +149,25 @@ class AccountController extends Controller
     public function switch($id)
     {
         $account = Account::find($id);
-        $this->settings->account_id = $account->id;
-        $this->settings->user_id = $account->users()->first()->id;
-        $this->settings->update();
+        $this->useAccount($account);
 
         return redirect()->back();
+    }
+
+    /**
+     * Sélectionne le compte sur la station. Un compte sans utilisateur est
+     * ignoré : la station garde sa sélection actuelle au lieu de planter.
+     */
+    private function useAccount(Account $account)
+    {
+        $user = $account->users()->first();
+
+        if (! $user) {
+            return;
+        }
+
+        $this->settings->account_id = $account->id;
+        $this->settings->user_id = $user->id;
+        $this->settings->update();
     }
 }

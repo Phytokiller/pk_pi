@@ -36,6 +36,7 @@
 <script>
 
   import Layout from '@/Shared/Layout'
+  import { isOvertime } from '@/lib/duration'
 
   import moment from "moment/moment";
   moment.locale("fr");
@@ -77,8 +78,8 @@
         measuresInterval: null,
         timerInterval: null,
         counter: 0,
+        finishing: false,
         elapsed_time: '00:00',
-        bath_duration: moment("2015-01-01").startOf('day').minutes(this.$page.props.account.bath_duration).format('mm:ss'),
       }
     },
 
@@ -121,6 +122,9 @@
       measures(every = 30) {
         this.measuresInterval = setInterval(function(){
 
+          // Aucune mesure tant que les sondes n'ont rien envoyé
+          if (!this.sensors) return;
+
           this.updateChart();
 
           if (this.bath) {
@@ -150,7 +154,7 @@
             'elapsed_time': this.elapsed_time,
           });
 
-          this.errors.time = (this.elapsed_time > this.bath_duration) ? true : false;
+          this.errors.time = isOvertime(this.counter, this.$page.props.account.bath_duration);
 
           if(this.errors.time) this.alert(); 
 
@@ -159,6 +163,9 @@
       },
 
       stop() {
+
+        // Un seul enregistrement de fin de bain à la fois (bouton + capot)
+        if (this.finishing) return;
 
         // STOP INTERVALS
         clearInterval(this.timerInterval);
@@ -171,8 +178,13 @@
 
         // UPDATE BATH
         if(this.bath) {
+          this.finishing = true;
           this.form.put(route('baths.finish', this.bath.id), {
             preserveScroll: true,
+            onFinish: () => {
+              // En cas d'échec, le bouton d'arrêt reste utilisable
+              this.finishing = false;
+            },
             onSuccess: () => {
               this.$socket.emit('stop', true);
               this.$store.commit('running', false);
