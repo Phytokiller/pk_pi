@@ -1,15 +1,19 @@
 [Unit]
 Description=Phytokiller socketio server
+Wants=network-online.target
 After=network-online.target
- 
+# Réessaie indéfiniment au lieu d'abandonner après 5 échecs
+StartLimitIntervalSec=0
+
 [Service]
-ExecStartPre=sh /var/www/html/pk_pi/startup/pk_update.sh
-ExecStart=python3 /var/www/html/pk_pi/core/pk_socketio_server.py
-WorkingDirectory= /var/www/html/pk_pi/core/
-StandardOutput=inherit
-StandardError=inherit
+# Seul service qui lance la mise à jour. Le "-" : un échec ne bloque pas le serveur.
+ExecStartPre=-/bin/sh /var/www/html/pk_pi/startup/pk_update.sh
+ExecStart=/usr/bin/python3 /var/www/html/pk_pi/core/pk_socketio_server.py
+WorkingDirectory=/var/www/html/pk_pi/core/
+TimeoutStartSec=900
 Restart=always
+RestartSec=10
 User=pi
- 
+
 [Install]
 WantedBy=multi-user.target

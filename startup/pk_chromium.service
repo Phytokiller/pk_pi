@@ -1,15 +1,19 @@
 [Unit]
 Description=Browser for phytokiller
+Wants=pk_server.service nginx.service php8.0-fpm.service
+After=pk_server.service nginx.service php8.0-fpm.service
+PartOf=pk_server.service
+StartLimitIntervalSec=0
 
 [Service]
 # We need this to make sure that chromium is opened in the right X server session
 Environment="DISPLAY=:0"
 Environment="XAUTHORITY=/home/pi/.Xauthority"
-ExecStartPre=sh /var/www/html/pk_pi/startup/pk_update.sh
-ExecStart=chromium-browser --kiosk --disable-features=Translate http://127.0.0.1:80
-#ExecStart=chromium-browser phytokiller.local
+ExecStartPre=-/bin/sh /var/www/html/pk_pi/startup/pk_wait_web.sh
+ExecStart=/usr/bin/chromium-browser --kiosk --disable-features=Translate http://127.0.0.1:80
 Restart=always
 RestartSec=10
+TimeoutStartSec=120
 StandardOutput=syslog
 StandardError=syslog
 SyslogIdentifier=browser-control-service
