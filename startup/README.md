@@ -5,6 +5,7 @@
 | `pk_server.service` | Lance `pk_update.sh`, puis le serveur socket.io (port 5000) |
 | `pk_client_ardbox.service` | Pont entre l'ardbox (série `/dev/ttyAMA3`) et le serveur |
 | `pk_chromium.service` | Écran en mode kiosque, ouvert quand le web répond |
+| `pk_agent.service` | Suivi à distance (`core/pk_agent.py`) |
 | `pk_update.sh` | Auto-réparation, mise à jour depuis `master`, sauvegarde de la base, migrations |
 | `pk_healthcheck.sh` + `.service` / `.timer` | Confirme une nouvelle version ou revient à la précédente |
 | `nginx-default.conf` | Configuration nginx de la station |
@@ -23,5 +24,15 @@ La base n'est pas restaurée automatiquement (les traitements récents seraient 
 doivent rester compatibles avec la version précédente. Copies dans `/home/pi/pk_db_backups/`.
 
 Journal : `journalctl -u pk_server -u pk_healthcheck | grep pk_`
+
+## Suivi à distance
+
+- **Sur le réseau du site**, même sans internet : `http://phytokiller.local/live.html` (lecture seule).
+- **Depuis le manager**, si la station a internet : elle envoie son état à l'adresse de
+  `core/pk_agent.json`. Le rattachement à un compte se confirme dans le manager, page « Stations »,
+  en vérifiant le code affiché par `live.html`.
+
+L'agent n'émet rien sur le serveur local et lit la base en lecture seule. Son identité est dans
+`/home/pi/.phytokiller/`. Tests : `python3 core/test/test_pk_agent.py`.
 
 Installation complète et dépannage : [doc/INSTALLATION.md](../doc/INSTALLATION.md).

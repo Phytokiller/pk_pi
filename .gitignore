@@ -2,3 +2,6 @@
 node_modules
 dist
 Icon
+
+www/public/station.json
+__pycache__/

@@ -1,0 +1,17 @@
+[Unit]
+Description=Phytokiller : suivi a distance (facultatif)
+After=pk_server.service
+PartOf=pk_server.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 /var/www/html/pk_pi/core/pk_agent.py
+User=pi
+Restart=always
+RestartSec=30
+# Ne doit jamais gêner le traitement
+Nice=10
+MemoryMax=100M
+
+[Install]
+WantedBy=multi-user.target
