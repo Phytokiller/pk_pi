@@ -19,3 +19,35 @@ def allowed_command(data):
         return None
     command = data.get('cmd')
     return command if command in ALLOWED_COMMANDS else None
+
+
+def is_local(environ):
+    """La connexion vient-elle de la station elle-même ?"""
+    address = (environ or {}).get('REMOTE_ADDR', '')
+    return address == '::1' or address.startswith('127.')
+
+
+class Gate:
+    """Réserve les ordres à la station (écran, ardbox, suivi à distance).
+
+    Les autres postes du réseau peuvent toujours écouter ; seuls les évènements
+    non protégés leur sont ouverts. Une connexion inconnue est refusée.
+    """
+
+    def __init__(self):
+        self.local = set()
+
+    def connect(self, sid, environ):
+        if is_local(environ):
+            self.local.add(sid)
+
+    def disconnect(self, sid):
+        self.local.discard(sid)
+
+    def local_only(self, handler):
+        def guarded(sid, *args):
+            if sid not in self.local:
+                print('évènement refusé à un autre poste du réseau (%s)' % sid)
+                return None
+            return handler(sid, *args)
+        return guarded
