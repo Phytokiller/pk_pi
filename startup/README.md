@@ -23,6 +23,10 @@ Sur une station restée sur l'ancien système, il faut deux redémarrages.
 Un téléchargement coupé par le réseau est retenté (5 essais, 3 minutes au plus). S'il échoue
 encore, la station démarre avec la version en place et réessaie à la mise à jour suivante.
 
+Les adaptateurs réseau USB Realtek (`r8152`) coupaient les gros transferts : avant le
+téléchargement, `core/pk_net.py` confie au processeur la vérification des données reçues. Si un
+adaptateur est rebranché en marche, relancer « Mise à jour » ou redémarrer.
+
 La base n'est pas restaurée automatiquement (les traitements récents seraient perdus) : les migrations
 doivent rester compatibles avec la version précédente. Copies dans `/home/pi/pk_db_backups/`.
 

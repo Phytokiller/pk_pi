@@ -13,6 +13,8 @@ import unittest
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "startup", "pk_update.sh")
 
 FILES = {
+    # Le réglage réseau doit précéder tout téléchargement
+    "core/pk_net.py": "import os\nopen(os.environ['FAKE_COUNT'] + '.net', 'w').write(str(os.path.exists(os.environ['FAKE_COUNT'])))\n",
     "core/pk_socketio_server.py": "print(1)\n",
     "core/pk_socketio_client_ardbox.py": "print(1)\n",
     "www/public/index.php": "<?php\n",
@@ -89,6 +91,11 @@ class DownloadTest(unittest.TestCase):
 
     def installed(self):
         return self.git(self.app, "rev-parse", "HEAD") == self.git(self.origin, "rev-parse", "HEAD")
+
+    def test_the_network_is_adjusted_before_downloading(self):
+        self.update(failures=0)
+        with open(self.path("count.net")) as f:
+            self.assertEqual("False", f.read())
 
     def test_an_interrupted_download_is_retried(self):
         output, tries = self.update(failures=2)
