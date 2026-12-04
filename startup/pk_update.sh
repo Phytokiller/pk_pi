@@ -16,6 +16,11 @@ UNIT_DIR="${PK_UNIT_DIR:-/etc/systemd/system}"
 LIB_DIR="${PK_LIB_DIR:-/usr/local/lib/phytokiller}"
 SUDO="${PK_SUDO-sudo -n}"
 SYSTEMCTL="${PK_SYSTEMCTL:-systemctl}"
+# Téléchargement : nombre d'essais, durée totale maximale et pause (en secondes,
+# allongée à chaque essai)
+FETCH_TRIES="${PK_FETCH_TRIES:-5}"
+FETCH_BUDGET="${PK_FETCH_BUDGET:-180}"
+FETCH_DELAY="${PK_FETCH_DELAY:-5}"
 
 log() { echo "pk_update: $*"; }
 
@@ -94,12 +99,34 @@ validate_rev() {
     done
 }
 
+# Horloge insensible aux remises à l'heure (la station se synchronise au démarrage).
+seconds() {
+    cut -d. -f1 /proc/uptime 2>/dev/null || date +%s
+}
+
+# Certains réseaux coupent le téléchargement en cours de route : on insiste, sans
+# retarder le démarrage du serveur au-delà de $FETCH_BUDGET secondes.
+download() {
+    deadline=$(($(seconds) + FETCH_BUDGET))
+    try=1
+    while :; do
+        left=$((deadline - $(seconds)))
+        [ "$left" -gt 0 ] || return 1
+        [ "$left" -le 120 ] || left=120
+        timeout "$left" git fetch -q origin "$BRANCH" && return 0
+        log "téléchargement interrompu (essai $try/$FETCH_TRIES)"
+        [ "$try" -lt "$FETCH_TRIES" ] || return 1
+        sleep $((try * FETCH_DELAY))
+        try=$((try + 1))
+    done
+}
+
 fetch_code() {
     if ! wait_network; then
         log "pas de réseau, mise à jour ignorée"
         return 0
     fi
-    if ! timeout 120 git fetch -q origin "$BRANCH"; then
+    if ! download; then
         log "échec du téléchargement, mise à jour ignorée"
         return 0
     fi

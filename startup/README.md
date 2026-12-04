@@ -20,6 +20,9 @@ Sur une station restée sur l'ancien système, il faut deux redémarrages.
    le serveur (port 5000) et le client ardbox s'il fonctionnait avant.
 3. En cas d'échec, retour à la version précédente. La version rejetée est ignorée jusqu'au commit suivant.
 
+Un téléchargement coupé par le réseau est retenté (5 essais, 3 minutes au plus). S'il échoue
+encore, la station démarre avec la version en place et réessaie à la mise à jour suivante.
+
 La base n'est pas restaurée automatiquement (les traitements récents seraient perdus) : les migrations
 doivent rester compatibles avec la version précédente. Copies dans `/home/pi/pk_db_backups/`.
 
