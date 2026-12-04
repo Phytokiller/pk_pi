@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station Phytokiller : suivi</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #f1f5f9; color: #1e293b; }
+  header { background: #2f365f; color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; padding: 20px; }
+  .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .card b { display: block; font-size: 2rem; margin-top: 8px; }
+  .off { opacity: .4; }
+  footer { padding: 0 20px 20px; font-size: .9rem; color: #64748b; }
+</style>
+</head>
+<body>
+<header><strong>Suivi de la station</strong><span id="link">Connexion…</span></header>
+<main id="cards">
+  <div class="card">T1<b id="t1">–</b></div>
+  <div class="card">T2<b id="t2">–</b></div>
+  <div class="card">Capot<b id="door">–</b></div>
+  <div class="card">Chaudière<b id="boiler">–</b></div>
+  <div class="card">Traitement<b id="bath">Aucun</b><span id="detail"></span></div>
+</main>
+<footer>Lecture seule. Code de la station : <strong id="code">–</strong></footer>
+<script src="js/vendor/socket.io-2.4.0.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var lastSensors = 0, lastBath = 0;
+  // WebSocket en premier : le serveur n'envoie pas d'en-têtes CORS pour le mode "polling".
+  var socket = io('http://' + location.hostname + ':5000', { transports: ['websocket', 'polling'] });
+  function temp(v) { var n = parseFloat(v); return isNaN(n) ? '–' : n.toFixed(1) + ' °C'; }
+  function noBath() { $('bath').textContent = 'Aucun'; $('detail').textContent = ''; }
+  socket.on('connect', function () { $('link').textContent = 'En direct'; });
+  socket.on('disconnect', function () { $('link').textContent = 'Station déconnectée'; });
+  socket.on('sensors', function (d) { lastSensors = Date.now(); $('t1').textContent = temp(d.T1); $('t2').textContent = temp(d.T2); });
+  socket.on('door', function (d) { $('door').textContent = d.door ? '🟢' : '🔴'; });
+  socket.on('boiler', function (d) { $('boiler').textContent = d.boiler ? '🟢' : '🔴'; });
+  socket.on('/processing', function (d) {
+    lastBath = Date.now();
+    $('bath').textContent = d.elapsed_time;
+    $('detail').textContent = d.bath + ' : ' + (d.palettes || []).map(function (p) { return p.number; }).join(', ');
+  });
+  socket.on('/stop', noBath);
+  setInterval(function () {
+    $('cards').className = Date.now() - lastSensors > 30000 ? 'off' : '';
+    if (Date.now() - lastBath > 10000) noBath();
+  }, 1000);
+  fetch('station.json', { cache: 'no-store' }).then(function (r) { return r.json(); })
+    .then(function (s) { $('code').textContent = s.code; }).catch(function () {});
+})();
+</script>
+</body>
+</html>

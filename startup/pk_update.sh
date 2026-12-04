@@ -180,7 +180,11 @@ install_units() {
     [ -n "$changed" ] || return 0
     $SUDO $SYSTEMCTL daemon-reload
     $SUDO $SYSTEMCTL enable $changed >/dev/null 2>&1
-    [ -f "$UNIT_DIR/pk_healthcheck.timer" ] && $SUDO $SYSTEMCTL start --no-block pk_healthcheck.timer
+    for name in pk_healthcheck.timer pk_agent.service; do
+        case "$changed " in
+            *" $name "*) $SUDO $SYSTEMCTL start --no-block "$name" ;;
+        esac
+    done
 }
 
 main() {
