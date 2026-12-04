@@ -1,5 +1,8 @@
 <template>
-  <div>{{ timestamp }}</div>
+  <div>
+    <div class="text-2xl font-semibold">{{ time }}</div>
+    <div class="text-sm opacity-70 mt-1">{{ date }}</div>
+  </div>
 </template>
 
 <script>
@@ -11,15 +14,18 @@
     name: "Clock",
     data: function() {
       return {
-        timestamp: null
+        time: null,
+        date: null
       };
     },
     created() {
+      this.getNow();
       setInterval(this.getNow, 1000);
     },
     methods: {
       getNow: function() {
-        this.timestamp = moment().format("ddd D MMMM HH:mm");
+        this.time = moment().format("HH:mm");
+        this.date = moment().format("ddd D MMMM");
       }
     }
   };

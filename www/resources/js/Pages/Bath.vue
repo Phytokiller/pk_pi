@@ -1,33 +1,41 @@
 <template>
 
-  <div class="w-full flex flex-col h-full text-center pt-4">
+  <div class="w-full flex flex-col flex-1 min-h-0 p-4 text-center">
 
-    <div class="flex items-center justify-center text-center w-full mt-2 text-2xl px-4">
+    <div class="flex flex-shrink-0 items-stretch h-28">
 
-      <div class="border p-2 flex-1 m-1 bg-white rounded">
-        Durée du bain<br>
-        {{ $page.props.account.bath_duration }} min
+      <div class="card flex flex-col justify-center w-40 flex-shrink-0">
+        <div class="text-sm text-gray-500">Durée du bain</div>
+        <div class="text-3xl font-bold mt-2">{{ $page.props.account.bath_duration }} <span class="text-lg font-normal">min</span></div>
       </div>
-      <div class="border p-2 flex-1 m-1 bg-white rounded" :class="{'bg-red-400 animate-pulse': errors.time}">
-        Temps écoulé<br>
-        {{ elapsed_time }}
+
+      <div class="card flex flex-col justify-center flex-1 mx-3" :class="{'bg-red-500 text-white animate-pulse': errors.time}">
+        <div class="text-sm" :class="errors.time ? 'text-white' : 'text-gray-500'">{{ errors.time ? 'Durée dépassée' : 'Temps écoulé' }}</div>
+        <div class="text-6xl font-bold mt-1">{{ elapsed_time }}</div>
       </div>
-      <div class="border p-2 flex-none m-1 bg-white rounded">
-        <span v-for="palette in palettes" :key="palette.id">{{ palette.number }}<br></span>
+
+      <div class="card w-44 flex-shrink-0 overflow-y-auto py-2">
+        <div class="flex flex-col justify-center min-h-full">
+          <div v-for="palette in palettes" :key="palette.id" class="text-lg font-semibold py-1">{{ palette.number }}</div>
+        </div>
       </div>
 
     </div>
 
-    <div class="flex flex-1 items-center justify-center px-4">
-      <canvas id="bathChart"></canvas>
+    <div class="flex-shrink-0 h-3 mt-3 rounded-full bg-gray-300 overflow-hidden">
+      <div class="h-full rounded-full" :class="errors.time ? 'bg-red-500' : 'bg-green-500'" :style="{ width: progress + '%' }"></div>
     </div>
 
-    <div class="text-center">
-
-      <span class="text-sm animate-pulse">Traitement en cours...</span>
-
-      <button type="button" @click="stop" class="block w-full mt-6 border-t bg-red-400 border-red-600 text-white font-bold px-4 py-6 text-4xl uppercase tracking-wider focus:outline-none hover:bg-blue-2000">Arret manuel</button>
+    <div class="card flex-1 min-h-0 relative mt-3">
+      <div class="absolute inset-2">
+        <canvas id="bathChart"></canvas>
+      </div>
     </div>
+
+    <button type="button" @click="stop" class="btn flex-shrink-0 h-24 mt-3 bg-red-600 text-white text-3xl font-bold uppercase tracking-wide shadow-lg focus:outline-none">
+      <span class="w-7 h-7 rounded bg-white mr-4"></span>
+      Arrêt manuel
+    </button>
 
   </div>
 
@@ -81,6 +89,14 @@
         finishing: false,
         elapsed_time: '00:00',
       }
+    },
+
+    computed: {
+      // Avancement du bain, en pourcentage de la durée prévue
+      progress() {
+        const total = parseFloat(this.$page.props.account.bath_duration) * 60;
+        return total > 0 ? Math.min(100, this.counter / total * 100) : 0;
+      },
     },
 
     methods: {
@@ -210,23 +226,24 @@
                 label: "T1",
                 yAxisID: 'A',
                 data: [],
-                borderColor: "#B5EAEA",
-                backgroundColor: "#B5EAEA",
+                borderColor: "#0284c7",
+                backgroundColor: "#0284c7",
                 tension: 0.4
               },
               {
                 label: "T2",
                 yAxisID: 'A',
                 data: [],
-                borderColor: "#FFBCBC",
-                backgroundColor: "#FFBCBC",
+                borderColor: "#ea580c",
+                backgroundColor: "#ea580c",
                 tension: 0.4,
               },
               {
                   label: "Chaudière",
                   yAxisID: 'B',
                   data: [],
-                  borderColor: '#CCC',
+                  borderColor: '#cbd5e1',
+                  backgroundColor: 'rgba(148, 163, 184, 0.15)',
                   borderDash: [10,5],
                   pointRadius: 0,
                   fill: true,

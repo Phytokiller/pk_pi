@@ -39,7 +39,9 @@ return [
     |
     */
 
-    'debug' => (bool) env('APP_DEBUG', false),
+    // Les stations ont APP_DEBUG=true dans leur .env, ce qui montre le détail des
+    // erreurs à tout le réseau. Pour déboguer une station : PK_DEBUG=true.
+    'debug' => (bool) env('PK_DEBUG', false),
 
     /*
     |--------------------------------------------------------------------------

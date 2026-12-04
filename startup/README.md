@@ -27,6 +27,17 @@ Les adaptateurs réseau USB Realtek (`r8152`) coupaient les gros transferts : av
 téléchargement, `core/pk_net.py` confie au processeur la vérification des données reçues. Si un
 adaptateur est rebranché en marche, relancer « Mise à jour » ou redémarrer.
 
+## Réseau du site
+
+Le port 5000 reste lisible depuis le réseau (suivi, manager), mais seule la station peut donner des
+ordres ; les autres postes ne peuvent que demander la synchronisation (`core/pk_system.py`).
+
+Si le réseau bloque les serveurs d'heure, la station se recale sur la date du manager
+(`core/pk_clock.py`). Le détail des erreurs web est masqué ; pour déboguer, ajouter `PK_DEBUG=true`
+à `www/.env`.
+
+## Sauvegardes
+
 La base n'est pas restaurée automatiquement (les traitements récents seraient perdus) : les migrations
 doivent rester compatibles avec la version précédente. Copies dans `/home/pi/pk_db_backups/`.
 

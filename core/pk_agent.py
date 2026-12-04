@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 
+import pk_clock
 import pk_commands
 
 APP_DIR = os.environ.get("PK_APP_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -256,7 +257,7 @@ class Station:
             }
 
 
-def send(url, identity, payload, timeout=10):
+def send(url, identity, payload, timeout=10, on_date=None):
     request = urllib.request.Request(
         url + "/api/stations/heartbeat",
         data=json.dumps(payload).encode(),
@@ -270,6 +271,9 @@ def send(url, identity, payload, timeout=10):
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         body = response.read(10000)
+        date = response.headers.get("Date") if on_date else None
+    if on_date:
+        on_date(date)
     try:
         answer = json.loads(body.decode()) if body else None
     except ValueError:
@@ -319,10 +323,10 @@ def listen(client):
         time.sleep(5)
 
 
-def deliver(url, identity, station, journal):
+def deliver(url, identity, station, journal, on_date=None):
     """Envoie l'état et les résultats ; retourne (données envoyées, commande reçue)."""
     payload = payload_for(identity, station, journal)
-    command = send(url, identity, payload)
+    command = send(url, identity, payload, on_date=on_date)
     journal.acknowledge(payload["results"])
     return payload, command
 
@@ -335,6 +339,16 @@ def settings_wanted(station, last_asked, now):
     return (connected and since >= pk_commands.WARMUP and snapshot["processing"] is None
             and snapshot["settings"] is None
             and (last_asked is None or now - last_asked >= SETTINGS_RETRY))
+
+
+def keep_time(station, date):
+    """Recale l'horloge sur le manager quand le réseau bloque les serveurs d'heure."""
+    try:
+        seconds = pk_clock.adjust(date, station.snapshot()["processing"] is not None)
+        if seconds:
+            log("horloge corrigée de %+d s d'après le manager" % seconds)
+    except Exception as e:
+        log("horloge non corrigée (%s)" % type(e).__name__)
 
 
 def main():
@@ -374,7 +388,8 @@ def main():
                     pass
             command = None
             try:
-                payload, command = deliver(url, identity, station, journal)
+                payload, command = deliver(url, identity, station, journal,
+                                           lambda date: keep_time(station, date))
                 new_status, backoff = "connecté au manager", FAST
                 delay = FAST if payload["state"]["processing"] else SLOW
             except urllib.error.HTTPError as e:
